@@ -1,7 +1,7 @@
 package dev.tizu.boykisserutils.util;
 
 import java.util.Map;
-import java.util.regex.Pattern;
+import java.util.TreeMap;
 
 public class DistanceUnits {
 	private static final Map<String, Float> MAP = Map.ofEntries(
@@ -26,42 +26,24 @@ public class DistanceUnits {
 			// joke
 			Map.entry("lns", 0.3f),
 			Map.entry("catgirl", 1.6f));
-	private static final Pattern REGEX = Pattern.compile(
-			"^(-?\\d*\\.?\\d+)?\s*([%a-zA-Z]+)?$");
 
 	/**
 	 * Parses a string into a float.
 	 *
-	 * @param s                The string to parse.
-	 * @param fallbackUnit     The unit to use if the unit is not specified.
+	 * @param s                The string to parse, of format [num][unit][num][unit]...
+	 * @param fallbackUnit     The unit to use if the final number has no unit.
 	 * @param metersPerPercent How many meters are in 1%?
 	 * @returns The parsed size in meters.
 	 * @exception IllegalStateException If the string is invalid.
 	 * @credit ElNico56 for original function.
 	 */
 	public static float parse(String s, String fallbackUnit, float metersPerPercent) {
-		var m = REGEX.matcher(s);
-		if (!m.matches())
-			throw new IllegalStateException("Invalid input, expected [<num>][<unit>]");
-
-		var num = 1.0f;
-		if (m.group(1) != null)
-			num = Float.parseFloat(m.group(1));
-
-		var unit = m.group(2);
-		if (unit == null)
-			unit = fallbackUnit;
-
-		if (unit.equals("%"))
-			return roundTo2(num * metersPerPercent);
-		if (MAP.get(unit) == null)
-			throw new IllegalStateException("Invalid unit, expected one of: " +
-					String.join(", ", MAP.keySet()));
-
-		return roundTo2(num * MAP.get(unit));
+		var units = new TreeMap<String, Number>(MAP);
+		units.put("%", metersPerPercent);
+		return roundTo2(UnitParser.parse(s, units, fallbackUnit));
 	}
 
-	private static float roundTo2(float f) {
-		return (float) Math.round(f * 100) / 100;
+	private static float roundTo2(double d) {
+		return (float) Math.round(d * 100) / 100;
 	}
 }
