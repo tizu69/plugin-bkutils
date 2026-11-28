@@ -4,12 +4,14 @@ import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.tizu.boykisserutils.ThisPlugin;
+import dev.tizu.boykisserutils.tweaks.realisticcar.RealisticCarTweak;
 import dev.tizu.boykisserutils.util.DistanceUnits;
 import dev.tizu.boykisserutils.util.TimeUnits;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
-import java.util.UUID;
+import java.util.Random;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -17,8 +19,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Horse;
-import org.bukkit.entity.Horse.Color;
-import org.bukkit.entity.Horse.Style;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -28,29 +28,26 @@ import org.bukkit.inventory.ItemStack;
 
 public class CarTweak implements Listener {
 
+	private static final Random RANDOM = new Random();
+
 	public static final LiteralArgumentBuilder<CommandSourceStack> COMMAND =
 		Commands.literal("car")
 			.then(
 				Commands.argument(
 					"speed",
 					StringArgumentType.greedyString()
-				).executes(context -> {
-					return spawnCar(
+				).executes(context ->
+					spawnCar(
 						context.getSource().getExecutor(),
-						context.getArgument("speed", String.class),
-						true
-					);
-				})
+						context.getArgument("speed", String.class)
+					)
+				)
 			)
-			.executes(context -> {
-				return spawnCar(context.getSource().getExecutor(), 14, true); // 50km/h
-			});
+			.executes(
+				context -> spawnCar(context.getSource().getExecutor(), 14) // 50km/h
+			);
 
-	private static int spawnCar(
-		Entity executor,
-		float bps,
-		boolean playerMapped
-	) {
+	private static int spawnCar(Entity executor, float bps) {
 		if (bps <= 1) {
 			executor.sendMessage(
 				Component.text("Cars move forwards.", NamedTextColor.RED)
@@ -74,18 +71,15 @@ public class CarTweak implements Listener {
 				e -> {
 					var horse = (Horse) e;
 
-					customizeHorse(
-						horse,
-						playerMapped ? player.getUniqueId() : UUID.randomUUID()
-					);
+					customizeHorse(horse, player);
 					horse.customName(
 						player
 							.displayName()
 							.append(Component.text("'s vroom vroom"))
 					);
-
-					var saddle = ItemStack.of(Material.SADDLE);
-					horse.getInventory().setSaddle(saddle);
+					horse
+						.getInventory()
+						.setSaddle(ItemStack.of(Material.SADDLE));
 
 					horse
 						.getAttribute(Attribute.FALL_DAMAGE_MULTIPLIER)
@@ -108,14 +102,22 @@ public class CarTweak implements Listener {
 				}
 			);
 
+		if (RANDOM.nextInt(8) == 0) {
+			player.sendMessage(
+				Component.text("Would you like to try a ")
+					.append(
+						Component.text("fancier car").color(NamedTextColor.BLUE)
+					)
+					.append(Component.text("?"))
+					.clickEvent(ClickEvent.suggestCommand("/realisticcar"))
+			);
+		}
+
 		return Command.SINGLE_SUCCESS;
 	}
 
-	private static int spawnCar(
-		Entity executor,
-		String str,
-		boolean playerMapped
-	) {
+	/** Parses a speed as [distance]/[time], e.g. 12km/h or 3km2lns/1m20s. */
+	private static int spawnCar(Entity executor, String str) {
 		try {
 			var parts = str.split("/", -1);
 			if (parts.length > 2) throw new IllegalStateException(
@@ -134,7 +136,7 @@ public class CarTweak implements Listener {
 				// a plain distance is still meters per second
 				bps = DistanceUnits.parse(str, "m", 0.01f);
 			}
-			return spawnCar(executor, bps, playerMapped);
+			return spawnCar(executor, bps);
 		} catch (IllegalStateException e) {
 			executor.sendMessage(
 				Component.text(e.getMessage(), NamedTextColor.RED)
@@ -143,21 +145,22 @@ public class CarTweak implements Listener {
 		}
 	}
 
-	/** set color and style based on the uuid. */
-	private static void customizeHorse(Horse horse, UUID ref) {
-		var colorIndex = Math.floorMod(ref.hashCode(), Color.values().length);
-		var styleIndex = Math.floorMod(ref.hashCode(), Style.values().length);
-		horse.setColor(Color.values()[colorIndex]);
-		horse.setStyle(Style.values()[styleIndex]);
+	private static void customizeHorse(Horse horse, Player player) {
+		var colors = Horse.Color.values();
+		var styles = Horse.Style.values();
+		var hash = player.getUniqueId().hashCode();
+		horse.setColor(colors[Math.floorMod(hash, colors.length)]);
+		horse.setStyle(styles[Math.floorMod(hash, styles.length)]);
 	}
 
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public static void onDismount(EntityDismountEvent event) {
 		var entity = event.getDismounted();
 		// 1 here, as the count seems to only update after the dismount
 		if (
 			entity.getPassengers().size() > 1 ||
-			!entity.getScoreboardTags().contains("bku_kill_on_dismount")
+			!entity.getScoreboardTags().contains("bku_kill_on_dismount") ||
+			!RealisticCarTweak.canDismount(entity)
 		) return;
 
 		Bukkit.getScheduler().runTask(ThisPlugin.instance, () -> {
