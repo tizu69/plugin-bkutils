@@ -64,8 +64,8 @@ public final class RealisticCarSettings {
 	public enum HandlingKind {
 		REAL(
 			new Handling(
-				1.5f,
-				1.5f,
+				0.2f,
+				0.19f,
 				0.45f,
 				0.012f,
 				0.99f,
@@ -82,8 +82,8 @@ public final class RealisticCarSettings {
 		),
 		ARCADE(
 			new Handling(
-				3f,
-				3f,
+				0.4f,
+				0.38f,
 				1.2f,
 				0.03f,
 				0.96f,

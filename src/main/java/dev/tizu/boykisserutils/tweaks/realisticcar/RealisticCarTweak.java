@@ -39,7 +39,7 @@ public final class RealisticCarTweak implements Listener {
 	private static final float LIMIT_STEP_BPS = 10f / 3.6f;
 	private static final int CLAMP_REPEAT_TICKS = 2;
 	private static final float CRUISE_MIN_BPS = 0.1f;
-	private static final float ACCEL_MIN_STEP = 0.05f;
+	private static final float ACCEL_MIN_STEP = 0.005f;
 	private static final float GRAVITY = 0.08f;
 	private static final int REVERSE_PAUSE_TICKS = 5;
 	static final float JUMP_IMPULSE = 1.15f;
