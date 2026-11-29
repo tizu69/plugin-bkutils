@@ -15,6 +15,7 @@ public final class RealisticCarSettings {
 	public static final float MAX_SPEED_BPS = 343f;
 	static final float MIN_LIMIT_BPS = 10f / 3.6f;
 	static final float DEFAULT_LIMIT_BPS = 14f; // 50 km/h
+	static final float TURN_KNEE_BPS = 80f / 3.6f; // tightest radius up to here
 
 	static final float SOUND_OFF = 0f;
 	static final float SOUND_QUIET = 0.75f;
@@ -31,9 +32,10 @@ public final class RealisticCarSettings {
 	private static final NamespacedKey DEBUG = key("realistic_car_debug");
 	private static final NamespacedKey CRASHES = key("realistic_car_crashes");
 
+	// Radii apply at TURN_KNEE_BPS and DEFAULT_MAX_BPS respectively.
 	record Handling(
 		float accelBase,
-		float accelGrowth,
+		float accelDrag,
 		float brakeBase,
 		float brakeGrowth,
 		float coastRetention,
@@ -41,17 +43,29 @@ public final class RealisticCarSettings {
 		float reverseFactor,
 		float steerSmoothing,
 		float cornerSlowdown,
-		float turnRadiusBlocks,
+		float turnRadiusSlowBlocks,
+		float turnRadiusFastBlocks,
 		float gripSlow,
 		float gripFast,
 		float reverseGrip
-	) {}
+	) {
+		float turnRadius(float bps) {
+			var ratio = clamp(
+				(Math.abs(bps) - TURN_KNEE_BPS) /
+				(DEFAULT_MAX_BPS - TURN_KNEE_BPS),
+				0f,
+				1f
+			);
+			return turnRadiusSlowBlocks +
+				(turnRadiusFastBlocks - turnRadiusSlowBlocks) * ratio;
+		}
+	}
 
 	public enum HandlingKind {
 		REAL(
 			new Handling(
-				0.024f,
-				0.02f,
+				1.5f,
+				1.5f,
 				0.45f,
 				0.012f,
 				0.99f,
@@ -59,7 +73,8 @@ public final class RealisticCarSettings {
 				0.35f,
 				0.12f,
 				0.35f,
-				8f,
+				5.5f,
+				18f,
 				0.18f,
 				0.01f,
 				0.6f
@@ -67,8 +82,8 @@ public final class RealisticCarSettings {
 		),
 		ARCADE(
 			new Handling(
-				0.18f,
-				0.04f,
+				3f,
+				3f,
 				1.2f,
 				0.03f,
 				0.96f,
@@ -77,6 +92,7 @@ public final class RealisticCarSettings {
 				0.24f,
 				0.1f,
 				6.5f,
+				26f,
 				0.42f,
 				0.28f,
 				0.8f

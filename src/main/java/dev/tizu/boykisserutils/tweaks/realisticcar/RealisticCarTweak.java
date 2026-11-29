@@ -39,6 +39,7 @@ public final class RealisticCarTweak implements Listener {
 	private static final float LIMIT_STEP_BPS = 10f / 3.6f;
 	private static final int CLAMP_REPEAT_TICKS = 2;
 	private static final float CRUISE_MIN_BPS = 0.1f;
+	private static final float ACCEL_MIN_STEP = 0.05f;
 	private static final float GRAVITY = 0.08f;
 	private static final int REVERSE_PAUSE_TICKS = 5;
 	static final float JUMP_IMPULSE = 1.15f;
@@ -434,18 +435,25 @@ public final class RealisticCarTweak implements Listener {
 				: in.direction < 0
 					? -state.limitBps * h.reverseFactor()
 					: 0f) * cornerFactor;
+		var slowingToTarget =
+			!state.cruiseActive &&
+			in.direction != 0 &&
+			state.currentBps * target >= 0f &&
+			Math.abs(state.currentBps) > Math.abs(target) + 1e-4f;
 
 		float step;
 		if (paused) {
 			step = 0f;
 			state.directionPauseTicks--;
-		} else if (brakingToReverse || overLimit) step =
+		} else if (brakingToReverse || overLimit || slowingToTarget) step =
 			h.brakeBase() + Math.abs(state.currentBps) * h.brakeGrowth();
 		else if (in.direction == 0 && !state.cruiseActive) step =
 			Math.abs(state.currentBps) * (1f - h.coastRetention()) +
 			h.coastFriction();
-		else step =
-			h.accelBase() + Math.abs(state.currentBps) * h.accelGrowth();
+		else step = Math.max(
+			ACCEL_MIN_STEP,
+			h.accelBase() - h.accelDrag() * speedRatio * speedRatio
+		);
 
 		if (
 			state.cruiseActive && !paused && !brakingToReverse && !overLimit
@@ -469,7 +477,7 @@ public final class RealisticCarTweak implements Listener {
 		state.steer += (in.steer - state.steer) * h.steerSmoothing();
 		var travelSign = state.currentBps >= 0f ? 1f : -1f;
 		var steerRate = (float) Math.toDegrees(
-			Math.abs(state.currentBps) / 20f / h.turnRadiusBlocks()
+			Math.abs(state.currentBps) / 20f / h.turnRadius(state.currentBps)
 		);
 		var prevYaw = state.yaw;
 		state.yaw = Location.normalizeYaw(
